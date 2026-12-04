@@ -1,6 +1,5 @@
 name     = "aks-dev-int-stateless-az3"
 location = "germanywestcentral"
-exposure = "int"
 advanced_networking = {
   observability = false
 }

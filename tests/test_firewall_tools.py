@@ -109,7 +109,7 @@ def test_denied_flows_grouped_by_source_and_destination(ctx):
     assert ("100.64.32.17", "allowed.example.org") not in flows
     assert ("100.64.32.17", "old.example.org") not in flows
     assert ("10.0.8.4", "from-management.example.org") not in flows
-    assert out["spoke"] == "dev-int"
+    assert out["spoke"] == "dev"
 
 
 def test_denied_flows_only_within_the_cells(ctx):

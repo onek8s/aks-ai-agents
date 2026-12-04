@@ -13,7 +13,7 @@ from .. import trafficdocs
 from .base import ToolContext, ToolError, tool
 from .repo import _check_repo, _check_write_path, workspace
 
-_SPOKE = re.compile(r"^[a-z0-9]+-[a-z0-9]+$")
+_SPOKE = re.compile(r"^[a-z0-9]+$")
 
 
 def docs_repository(ctx: ToolContext) -> str:
@@ -63,18 +63,18 @@ def _proposed(ctx: ToolContext, spoke: str) -> dict[str, dict[tuple[str, str, st
 
 @tool(
     "traffic_flow_docs",
-    "Generate the traffic flow documentation of one spoke (<env>-<exposure>, e.g. dev-int) into your workspace of "
+    "Generate the traffic flow documentation of one spoke (the environment, e.g. dev) into your workspace of "
     "the documentation repository: one Markdown page with a Mermaid picture per application namespace and per "
     "isolation zone, from the applications' firewall rule files, their Flux configuration, the zone allow-lists and "
     "the cells' settings. Returns the pages that changed and the findings (rules no configuration names, named "
     "destinations without a rule). Nothing changed: no pull request is needed.",
-    {"spoke": {"type": "string", "description": "<env>-<exposure>, e.g. dev-int"}},
+    {"spoke": {"type": "string", "description": "the environment, e.g. dev"}},
     required=["spoke"],
 )
 def traffic_flow_docs(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     spoke = args["spoke"]
     if not _SPOKE.match(spoke):
-        raise ToolError(f"not a spoke name: {spoke!r} (<env>-<exposure>)")
+        raise ToolError(f"not a spoke name: {spoke!r} (the environment, e.g. dev)")
     repo_key, directory = docs_repository(ctx), docs_directory(ctx)
     for key in ("firewall", "fleet", "iac", repo_key):
         _check_repo(ctx, "repo_read", key)

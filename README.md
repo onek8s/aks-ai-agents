@@ -66,7 +66,7 @@ merged and by whom.
 | Onboarding | onboarding request issue | pull requests creating namespace (tier low), identity (tier high), overlays |
 | Reviewer | every pull request | review and the required `reviewer-agent` check – never an approval |
 | Documentation (section 5.3) | merged firewall rules and application changes, weekly schedule | pull requests with the traffic flow documentation: a Mermaid picture and a page per application (who reaches it, what it reaches through the hub firewall, who asked for each rule) and per isolation zone (the union the firewall opens), generated from Git by `aks-agent docs traffic` – the model only explains the findings |
-| Egress (D61) | hourly schedule, firewall deny alerts | pull requests to the landing zone's per-application firewall rules (`firewall-applications/<env>-<exposure>/<namespace>.yaml`), from the flows the hub firewall denied and the pods behind their addresses |
+| Egress (D61) | hourly schedule, firewall deny alerts | pull requests to the landing zone's per-application firewall rules (`firewall-applications/<env>/<namespace>.yaml`), from the flows the hub firewall denied and the pods behind their addresses |
 
 What keeps them inside their role, independently of the model:
 
@@ -148,7 +148,7 @@ dependency or a stale rule), **named but without a rule** (denied), **proposed**
 **zone allow-list**. All of it is deterministic and reads Git only:
 
 ```bash
-aks-agent docs traffic --spoke dev-int --landing-zone ../azure-landing-zone --fleet ../aks-fluxcd-platform \
+aks-agent docs traffic --spoke dev --landing-zone ../azure-landing-zone --fleet ../aks-fluxcd-platform \
     --iac ../aks-terraform --app-repo onek8s/aks-fluxcd-example=../aks-fluxcd-example        # writes the pages
 aks-agent docs traffic ... --check                                                          # CI: fails when stale
 ```
@@ -171,7 +171,7 @@ Deterministic, Git only, no timestamp; the command owns every `*.md` of the dire
 page):
 
 ```bash
-aks-agent docs lab --spoke dev-int --landing-zone ../azure-landing-zone --fleet ../aks-fluxcd-platform \
+aks-agent docs lab --spoke dev --landing-zone ../azure-landing-zone --fleet ../aks-fluxcd-platform \
     --iac ../aks-terraform --app-repo onek8s/aks-fluxcd-example=../aks-fluxcd-example \
     --app-source onek8s/aks-hello=../aks-hello --site ../onek8s.github.io     # writes <site>/examples/lab/
 aks-agent docs lab ... --check                                               # fails when the pages are stale

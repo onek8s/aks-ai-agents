@@ -42,7 +42,7 @@ UNEXPLAINED = "unexplained"  # a rule in the application's file that its configu
 MISSING = "missing"  # the configuration names it and no rule allows it: the firewall denies it
 PROPOSED = "proposed"  # in an open pull request of the egress agent
 ZONE = "zone"  # the zone's allow-list, open to every application of the zone (on an application page only when named)
-PLATFORM = "platform"  # a platform rule of the exposure, open from every cell (likewise)
+PLATFORM = "platform"  # a platform rule of the environment, open from every cell (likewise)
 
 STATUS_TEXT = {
     ALLOWED: "allowed - the application's rule, named in its configuration",
@@ -50,7 +50,7 @@ STATUS_TEXT = {
     MISSING: "no rule - the configuration names it, the firewall denies it",
     PROPOSED: "proposed - in an open pull request, not allowed yet",
     ZONE: "zone allow-list - open to every application of the zone",
-    PLATFORM: "platform rule - open from every cell of the exposure",
+    PLATFORM: "platform rule - open from every cell of the environment",
 }
 PLATFORM_RULES_FILE = "stacks/platform-extensions/terraform.tfvars"
 
@@ -100,7 +100,6 @@ class Route:
 @dataclass
 class Cell:
     name: str
-    exposure: str
     acns: bool
     enabled: bool = True
 
@@ -146,7 +145,6 @@ def _values(app: Application, cell: Cell) -> dict[str, str]:
         "zone": app.zone,
         "zone_domain": app.zone_domain,
         "home_cell": app.home_cell,
-        "cluster_exposure": cell.exposure,
     }
 
 
@@ -220,21 +218,18 @@ def _strings(block: str, key: str) -> list[str]:
     return re.findall(r'"([^"]*)"', m.group(1)) if m else []
 
 
-def read_platform_rules(landing_zone: Path, exposure: str, env: str) -> dict[str, Any]:
-    """The landing zone's ``firewall_exposures.<exposure>.environments.<env>``: the names its platform rules open from
+def read_platform_rules(landing_zone: Path, env: str) -> dict[str, Any]:
+    """The landing zone's ``firewall_environments.<env>``: the names its platform rules open from
     every cell (``observability_fqdns``) and the zones' ``fqdn_allow_list`` (to compare with the fleet's lists)."""
     path = landing_zone / PLATFORM_RULES_FILE
     empty: dict[str, Any] = {"observability": [], "zones": {}}
     if not path.is_file():
         return empty
     text = _strip_hcl_comments(path.read_text())
-    m = re.search(r"(?m)^firewall_exposures\s*=\s*\{", text)
+    m = re.search(r"(?m)^firewall_environments\s*=\s*\{", text)
     if not m:
         return empty
-    exposures = _entries(_block(text, m.end() - 1))
-    environments = _entries(exposures.get(exposure, ""))
-    envs = _entries(environments.get("environments", ""))
-    block = envs.get(env, "")
+    block = _entries(_block(text, m.end() - 1)).get(env, "")
     if not block:
         return empty
     zones = _entries(_entries(block).get("zones", ""))
@@ -318,7 +313,6 @@ def read_cells(iac: Path, env: str) -> dict[str, Cell]:
         enabled = (f.stem in shared_cells or not shared_cells) and not re.search(r"enabled\s*=\s*false", settings)
         cells[name.group(1)] = Cell(
             name=name.group(1),
-            exposure=_string(text, "exposure") or "int",
             # ACNS only where the cell sets it: the variable's default is null (design v2.0, D80)
             acns=bool(re.search(r"(?m)^advanced_networking\s*=\s*\{", text)),
             enabled=enabled,
@@ -836,7 +830,7 @@ def application_picture(app: Application) -> str:
     gateway = f"{app.zone}-gateway/{app.zone}"
     if app.routes and cell:
         gateway = substitute(app.routes[0].gateway, _values(app, cell))
-    internal = cell is not None and cell.exposure == "int"
+    internal = app.zone.startswith("int-")  # exposure is the zone's (design v5.3)
     client = "Corporate network and VPN clients" if internal else "Internet"
     lines = ["flowchart LR", f'    client["{_label(client)}"]']
     cell_text = f"Cell {cell.name} - {cell.model}" if cell else "Cell"
@@ -992,8 +986,8 @@ def _legend() -> str:
             "- **proposed** (purple, dashed): in an open pull request of the egress agent.",
             "- **zone allow-list** (teal): on the zone's allow-list, open to every application of the zone; on an",
             "  application's page only when its configuration names it.",
-            "- **platform rule** (grey): a rule of the platform for every cell of the exposure (the registry, Grafana",
-            "  Cloud, ...); on an application's page only when its configuration names it.",
+            "- **platform rule** (grey): a rule of the platform for every cell of the environment (the registry,",
+            "  Grafana Cloud, ...); on an application's page only when its configuration names it.",
             "",
             "A rule opens its destination to the whole zone (the firewall tells zones apart, not applications within",
             "one - design section 5.2): the zone's page shows the union.",
@@ -1117,7 +1111,7 @@ def zone_page(
         out.append(f"| `{name}` | 443 | the zone's allow-list (platform) | - | open to every application of the zone |")
     for name in platform_rules or []:
         out.append(
-            f"| `{name}` | 443 | a platform rule of the exposure | - | open from every cell: the platform's own flows |"
+            f"| `{name}` | 443 | platform rule of the environment | - | open from every cell: the platform's flows |"
         )
     if not rows and not allow_list and not platform_rules:
         out.append("| - | | nothing: the zone's applications reach nothing outside the cluster | | |")
@@ -1131,7 +1125,7 @@ def index_page(spoke: str, zones: dict[str, list[Application]]) -> str:
     out = [
         f"# Traffic flows: `{spoke}`",
         "",
-        "What every application of this exposure reaches, and who asked for each firewall rule - one page per",
+        "What every application of this environment reaches, and who asked for each firewall rule - one page per",
         "isolation zone and one per application, generated from Git by the documentation agent of onek8s/aks-ai-agents",
         "(design section 5.3). Do not edit by hand.",
         "",
@@ -1153,17 +1147,13 @@ class Sources:
     landing_zone: Path
     fleet: Path
     iac: Path
-    spoke: str  # <env>-<exposure>, e.g. dev-int
+    spoke: str  # the environment, e.g. dev: its hub Firewall's rule files (design v5.3: one Firewall per environment)
     app_repos: dict[str, Path] = field(default_factory=dict)  # owner/repo (lower case) -> local clone
     proposed: dict[str, dict[tuple[str, str, str], str]] = field(default_factory=dict)  # namespace -> entry -> PR url
 
     @property
     def env(self) -> str:
-        return self.spoke.split("-", 1)[0]
-
-    @property
-    def exposure(self) -> str:
-        return self.spoke.split("-", 1)[1] if "-" in self.spoke else ""
+        return self.spoke
 
 
 def _chosen(per_cell: dict[str, dict[str, Any]], cells: dict[str, Cell]) -> dict[str, Any]:
@@ -1181,15 +1171,13 @@ def collect(sources: Sources) -> list[Application]:
     cells = read_cells(sources.iac, sources.env)
     managed = read_managed_namespaces(sources.iac, sources.env)
     allow_lists = read_allow_lists(sources.fleet)
-    platform_rules = read_platform_rules(sources.landing_zone, sources.exposure, sources.env)["observability"]
+    platform_rules = read_platform_rules(sources.landing_zone, sources.env)["observability"]
     rule_group = f"{sources.spoke}-applications"
     apps: list[Application] = []
     for namespace in sorted(set(files) | set(managed)):
-        per_cell = {
-            c: v for c, v in managed.get(namespace, {}).items() if c in cells and cells[c].exposure == sources.exposure
-        }
+        per_cell = {c: v for c, v in managed.get(namespace, {}).items() if c in cells}
         if managed.get(namespace) and not per_cell:
-            continue  # a namespace of another exposure's cells
+            continue  # a namespace of cells not in this environment
         data = files.get(namespace, {})
         m = _chosen(per_cell, cells)
         zone = m.get("zone") or str(data.get("zone", ""))
@@ -1239,7 +1227,7 @@ def collect(sources: Sources) -> list[Application]:
 def generate(sources: Sources) -> Result:
     apps = collect(sources)
     allow_lists = read_allow_lists(sources.fleet)
-    platform = read_platform_rules(sources.landing_zone, sources.exposure, sources.env)
+    platform = read_platform_rules(sources.landing_zone, sources.env)
     zones: dict[str, list[Application]] = {}
     for a in apps:
         zones.setdefault(a.zone or "unknown", []).append(a)

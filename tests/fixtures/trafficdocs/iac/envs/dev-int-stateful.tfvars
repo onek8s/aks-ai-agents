@@ -1,5 +1,4 @@
 name     = "aks-dev-int-stateful"
-exposure = "int"
 managed_namespaces = {
   int-se-example = {
     owner = { team = "example", contact = "https://github.com/onek8s/aks-fluxcd-example/issues" }

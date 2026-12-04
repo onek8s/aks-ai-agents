@@ -85,7 +85,6 @@ def anchor(heading: str) -> str:
 class CellSettings:
     name: str
     stem: str  # the tfvars file's name, e.g. dev-int-stateless-az3 (the fleet's clusters/<stem>/)
-    exposure: str
     enabled: bool
     location: str = ""
     availability_zones: list[str] = field(default_factory=list)
@@ -184,7 +183,7 @@ def read_cell_settings(iac: Path, env: str, cells: dict[str, t.Cell]) -> dict[st
         shared = sorted((s for s in files if s != stem and stem.startswith(s + "-")), key=len)
         texts = [files[s] for s in shared] + [text]
         cell = cells[name.group(1)]
-        settings = CellSettings(name=cell.name, stem=stem, exposure=cell.exposure, enabled=cell.enabled)
+        settings = CellSettings(name=cell.name, stem=stem, enabled=cell.enabled)
         settings.location = (_hcl_value(texts, "location") or "").strip('"')
         pool = _hcl_block(texts, "default_node_pool") or ""
         settings.availability_zones = t._strings(pool, "availability_zones")
@@ -601,7 +600,7 @@ def index_page(lab: Lab) -> str:
         "",
         "## Cells",
         "",
-        f"The spoke `{lab.spoke}`: the cells of exposure `{lab.spoke.split('-', 1)[-1]}`, from aks-terraform's",
+        f"The spoke `{lab.spoke}`: the environment's cells, from aks-terraform's",
         f"[`envs/`]({_blob(lab.repos.iac, 'envs', tree=True)}).",
         "",
         "| Cell | Location | Availability zones | Gateway implementation | Isolation zones | State |",
@@ -831,9 +830,7 @@ class Result:
 def build(sources: t.Sources, app_sources: dict[str, Path] | None = None, repos: Repos | None = None) -> Lab:
     apps = t.collect(sources)
     cells = t.read_cells(sources.iac, sources.env)
-    settings = {
-        n: c for n, c in read_cell_settings(sources.iac, sources.env, cells).items() if c.exposure == sources.exposure
-    }
+    settings = read_cell_settings(sources.iac, sources.env, cells)
     for c in settings.values():
         c.zone_domains = read_fleet_zones(sources.fleet, c.stem)
     srcs = {t.repo_slug(slug): read_app_source(slug, path) for slug, path in (app_sources or {}).items()}
@@ -852,7 +849,7 @@ def build(sources: t.Sources, app_sources: dict[str, Path] | None = None, repos:
         cells=settings,
         sections={a.namespace: sections_of(a, srcs) for a in apps},
         allow_lists=t.read_allow_lists(sources.fleet),
-        platform_rules=t.read_platform_rules(sources.landing_zone, sources.exposure, sources.env)["observability"],
+        platform_rules=t.read_platform_rules(sources.landing_zone, sources.env)["observability"],
         listeners=read_gateway_listeners(sources.fleet),
         findings=findings,
         repos=repos or Repos(),
