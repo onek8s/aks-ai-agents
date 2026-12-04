@@ -22,7 +22,7 @@ def sources(**kw) -> t.Sources:
         landing_zone=FIXTURES / "landing-zone",
         fleet=FIXTURES / "fleet",
         iac=FIXTURES / "iac",
-        spoke="dev-int",
+        spoke="dev",
         app_repos={APPS: FIXTURES / "apps"},
         **kw,
     )
@@ -37,7 +37,6 @@ def test_cells_from_the_tfvars():
     assert cells["aks-dev-int-stateless-az3"].acns is True and cells["aks-dev-int-stateless-az3"].enabled
     assert cells["aks-dev-int-stateless-az4"].acns is False
     assert cells["aks-dev-int-stateful"].enabled is False  # not in the shared cells: never built
-    assert cells["aks-dev-ext-stateless-az1"].exposure == "ext"
     assert (
         "Cilium FQDN" in cells["aks-dev-int-stateless-az3"].model
         and "Cilium" not in cells["aks-dev-int-stateless-az4"].model
@@ -51,7 +50,6 @@ def test_managed_namespaces_per_cell_with_comments_and_quoted_keys():
     assert az3["contact"] == "https://github.com/onek8s/aks-fluxcd-example/issues"
     assert az3["zone_domain"] == "int-se.dev.onek8s.lol" and az3["home_cell"] == "aks-dev-int-stateless-az3"
     assert found["int-se-example"]["aks-dev-int-stateful"]["path"] == "apps"
-    assert found["ext-fi-example"]["aks-dev-ext-stateless-az1"]["zone"] == "ext-fi"
 
 
 def test_the_tenant_catalogue_names_each_tenant_in_the_cells_of_its_zone():
@@ -111,7 +109,7 @@ def test_statuses_of_the_destinations():
         "Deployment aks-hello, WEATHER_URL",
         "mentioned in firewall-egress/kustomization.yaml",
     ]
-    assert d["api.open-meteo.com"].rule == "dev-int-applications/int-se-example-https-443"
+    assert d["api.open-meteo.com"].rule == "dev-applications/int-se-example-https-443"
     assert d["stats.grafana.org"].status == t.UNEXPLAINED
     assert d["license.example.org"].status == t.MISSING  # named by LICENSE_URL, no rule
     assert d["license.example.org"].declared_in == ["Deployment aks-hello, LICENSE_URL"]
@@ -136,22 +134,21 @@ def test_a_namespace_without_rules_and_a_rule_file_without_a_namespace():
     gone = apps["int-se-gone"]  # a rule file whose namespace no cell manages any more
     assert by_name(gone)["old.example.org"].status == t.UNEXPLAINED
     assert any("may be gone" in n for n in gone.notes)
-    assert "ext-fi-example" not in apps  # another exposure
 
 
 def test_platform_rules_from_the_landing_zone_tfvars():
-    rules = t.read_platform_rules(FIXTURES / "landing-zone", "int", "dev")
+    rules = t.read_platform_rules(FIXTURES / "landing-zone", "dev")
     assert rules == {
         "observability": ["*.grafana.net", "stats.grafana.org"],
         "zones": {"int-fi": ["login.microsoftonline.com"], "int-se": ["login.microsoftonline.com"]},
     }
-    assert t.read_platform_rules(FIXTURES / "landing-zone", "ext", "dev") == {"observability": [], "zones": {}}
+    assert t.read_platform_rules(FIXTURES / "landing-zone", "prd") == {"observability": [], "zones": {}}
 
 
 def test_a_platform_rule_named_by_the_configuration_shows_as_platform():
     app = t.Application(namespace="int-se-x", zone="int-se")
     app.workloads = [t.Workload("Deployment", "x", 1, [], [("STATS", "https://stats.grafana.org/report")])]
-    t.classify(app, [], {}, {}, "dev-int-applications", platform_rules=["stats.grafana.org"])
+    t.classify(app, [], {}, {}, "dev-applications", platform_rules=["stats.grafana.org"])
     assert [(d.fqdn, d.status) for d in app.destinations] == [("stats.grafana.org", t.PLATFORM)]
 
 
@@ -178,13 +175,13 @@ def test_pages_and_pictures():
     result = t.generate(sources())
     assert set(result.files) == {
         "README.md",
-        "dev-int/int-fi-quiet.md",
-        "dev-int/int-se-example.md",
-        "dev-int/int-se-gone.md",
-        "dev-int/zone-int-fi.md",
-        "dev-int/zone-int-se.md",
+        "dev/int-fi-quiet.md",
+        "dev/int-se-example.md",
+        "dev/int-se-gone.md",
+        "dev/zone-int-fi.md",
+        "dev/zone-int-se.md",
     }
-    page = result.files["dev-int/int-se-example.md"]
+    page = result.files["dev/int-se-example.md"]
     assert "```mermaid\nflowchart LR" in page
     assert "pod subnet + Cilium FQDN policies: the firewall sees the pod's own address" in page
     assert 'fw -->|"allowed"| d_api_open_meteo_com' in page
@@ -195,15 +192,15 @@ def test_pages_and_pictures():
     assert "acronek8sdev.azurecr.io/aks-hello:0.5.0" in page and "Deployment aks-hello x3" in page
     assert "| `license.example.org` | 443/https | no rule" in page
     assert "zone's page](zone-int-se.md)" in page
-    zone = result.files["dev-int/zone-int-se.md"]
+    zone = result.files["dev/zone-int-se.md"]
     assert "asked by int-se-example" in zone and "license.example.org" in zone  # named, no rule yet
-    assert "stats.grafana.org:443<br/>platform rule, every cell" in zone  # the exposure's observability rule
+    assert "stats.grafana.org:443<br/>platform rule, every cell" in zone  # the environment's observability rule
     assert "*.blob.example.net:443<br/>zone allow-list" in zone
     assert "differ: the firewall enforces the latter" in zone  # fleet list has *.blob.example.net, tfvars not
-    assert "differ" not in result.files["dev-int/zone-int-fi.md"]
+    assert "differ" not in result.files["dev/zone-int-fi.md"]
     assert "[`int-se-example`](int-se-example.md)" in zone and "| **no** |" in zone
     index = result.files["README.md"]
-    assert "[`int-se`](dev-int/zone-int-se.md)" in index and "(dev-int/int-se-example.md)" in index
+    assert "[`int-se`](dev/zone-int-se.md)" in index and "(dev/int-se-example.md)" in index
     # No timestamp anywhere: an unchanged world writes nothing
     assert t.generate(sources()).files == result.files
 
@@ -220,13 +217,13 @@ def test_labels_are_safe_for_mermaid():
 
 def test_write_diff_and_stale_pages(tmp_path):
     result = t.generate(sources())
-    changed, removed = t.write(result, tmp_path, "dev-int")
+    changed, removed = t.write(result, tmp_path, "dev")
     assert sorted(changed) == sorted(result.files) and removed == []
-    assert t.write(result, tmp_path, "dev-int") == ([], [])  # idempotent
-    assert t.diff(result, tmp_path, "dev-int") == []
-    (tmp_path / "dev-int" / "int-se-old.md").write_text("stale")
-    assert t.diff(result, tmp_path, "dev-int") == ["dev-int/int-se-old.md"]
-    assert t.write(result, tmp_path, "dev-int") == ([], ["dev-int/int-se-old.md"])
+    assert t.write(result, tmp_path, "dev") == ([], [])  # idempotent
+    assert t.diff(result, tmp_path, "dev") == []
+    (tmp_path / "dev" / "int-se-old.md").write_text("stale")
+    assert t.diff(result, tmp_path, "dev") == ["dev/int-se-old.md"]
+    assert t.write(result, tmp_path, "dev") == ([], ["dev/int-se-old.md"])
 
 
 def test_cli_writes_and_checks(tmp_path, capsys):
@@ -236,7 +233,7 @@ def test_cli_writes_and_checks(tmp_path, capsys):
         "docs",
         "traffic",
         "--spoke",
-        "dev-int",
+        "dev",
         "--landing-zone",
         str(FIXTURES / "landing-zone"),
         "--fleet",
@@ -251,9 +248,9 @@ def test_cli_writes_and_checks(tmp_path, capsys):
     assert main(args + ["--check"]) == 1  # nothing there yet
     assert main(args) == 0
     out = capsys.readouterr().out
-    assert "3 applications of dev-int; 6 pages" in out and "changed: 6" in out
+    assert "3 applications of dev; 6 pages" in out and "changed: 6" in out
     assert main(args + ["--check"]) == 0
-    assert (tmp_path / "dev-int" / "zone-int-se.md").is_file()
+    assert (tmp_path / "dev" / "zone-int-se.md").is_file()
 
 
 # ---- the agent's tool -------------------------------------------------------------------------------------------
@@ -305,20 +302,20 @@ def ctx(tmp_path):
 
 
 def test_tool_generates_into_the_documentation_workspace(ctx):
-    out = REGISTRY["traffic_flow_docs"].handler(ctx, {"spoke": "dev-int"})
+    out = REGISTRY["traffic_flow_docs"].handler(ctx, {"spoke": "dev"})
     assert out["repository"] == "firewall" and out["directory"] == "docs/traffic-flows"
-    assert "dev-int/int-se-example.md" in out["changed"] and out["unchanged"] == 0
+    assert "dev/int-se-example.md" in out["changed"] and out["unchanged"] == 0
     assert {f["fqdn"] for f in out["findings"]} == {"stats.grafana.org", "license.example.org", "old.example.org"}
     assert "pull request" in out["next"]
-    page = (ctx.state["workspaces"]["firewall"] / "docs/traffic-flows/dev-int/int-se-example.md").read_text()
+    page = (ctx.state["workspaces"]["firewall"] / "docs/traffic-flows/dev/int-se-example.md").read_text()
     assert "Deployment aks-hello x3" in page  # the application repository was cloned and read
-    again = REGISTRY["traffic_flow_docs"].handler(ctx, {"spoke": "dev-int"})
+    again = REGISTRY["traffic_flow_docs"].handler(ctx, {"spoke": "dev"})
     assert again["changed"] == [] and "finish" in again["next"]
     with pytest.raises(ToolError, match="spoke"):
-        REGISTRY["traffic_flow_docs"].handler(ctx, {"spoke": "dev"})
+        REGISTRY["traffic_flow_docs"].handler(ctx, {"spoke": "dev-int"})
 
 
 def test_tool_needs_the_write_grant_on_the_pages(ctx):
     ctx.agent.tools = [g for g in ctx.agent.tools if g.name != "repo_write"]
     with pytest.raises(ToolError):
-        REGISTRY["traffic_flow_docs"].handler(ctx, {"spoke": "dev-int"})
+        REGISTRY["traffic_flow_docs"].handler(ctx, {"spoke": "dev"})

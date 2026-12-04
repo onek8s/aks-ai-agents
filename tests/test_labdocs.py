@@ -61,7 +61,7 @@ def test_the_section_states_what_git_deploys():
     assert "(https://github.com/onek8s/aks-fluxcd-example/tree/main/firewall-egress)" in se
     assert (
         "https://github.com/onek8s/azure-landing-zone/blob/main/stacks/platform-extensions/firewall-applications/"
-        "dev-int/int-se-example.yaml" in se
+        "dev/int-se-example.yaml" in se
     )
     assert "Other cells sync another path of the same repository" in se  # the trafficdocs note
 
@@ -147,7 +147,7 @@ def test_cli_writes_into_the_site_and_checks(tmp_path, capsys, monkeypatch):
         "docs",
         "lab",
         "--spoke",
-        "dev-int",
+        "dev",
         "--landing-zone",
         str(FIXTURES / "landing-zone"),
         "--fleet",
@@ -164,7 +164,7 @@ def test_cli_writes_into_the_site_and_checks(tmp_path, capsys, monkeypatch):
     assert main(args + ["--check"]) == 1
     assert main(args) == 0
     printed = capsys.readouterr().out
-    assert "2 zones and 1 applications of dev-int; 3 pages" in printed and "changed: 3" in printed
+    assert "2 zones and 1 applications of dev; 3 pages" in printed and "changed: 3" in printed
     assert (site / "examples" / "lab" / "int-se.md").is_file()
     assert main(args + ["--check"]) == 0
     assert out.read_text().splitlines()[-2:] == ["findings=3", "changed=0"]
@@ -194,7 +194,7 @@ def test_pool_generations_side_by_side_for_a_blue_green_upgrade():
     assert generations["1"]["zones"] is None and generations["1"]["retiring_zones"] == ["int-fi"]
     assert generations["2"]["zones"] == ["int-fi"] and generations["2"]["amd64_vm_size"] == "Standard_D4alds_v6"
     assert lab._attributes(lab._without_generations(block)) == {"max_count": "1"}
-    settings = lab.CellSettings(name="c", stem="c", exposure="int", enabled=True, zones=["int-fi", "int-se"])
+    settings = lab.CellSettings(name="c", stem="c", enabled=True, zones=["int-fi", "int-se"])
     settings.pools = {"amd64_vm_size": "Standard_D2alds_v6", "arm64_vm_size": "Standard_D2pds_v6", "max_count": "1"}
     settings.generations = generations
     fi = {p["name"]: p for p in lab.pools_of(settings, "int-fi")}

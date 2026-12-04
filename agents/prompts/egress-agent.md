@@ -38,7 +38,7 @@ The firewall's rule opens the destination for the whole zone - say so in the pul
    ordinary public API, and say that the configuration does not name it. Do not search more than a few files.
 5. Avoid duplicates: `repo_read` the application's file in the firewall repository,
    `stacks/platform-extensions/firewall-applications/<spoke>/<namespace>.yaml` (`spoke` is in the flows' answer,
-   e.g. `dev-int`; a missing file is normal) - a destination already there needs nothing - and `search_issues` in the
+   e.g. `dev`; a missing file is normal) - a destination already there needs nothing - and `search_issues` in the
    firewall repository with the namespace as text and state open, for pull requests already proposing it.
 6. Add the destinations with `firewall_egress_add` (repo `firewall`, the spoke, namespace, zone, the namespace's
    contact, and per destination fqdn, port, protocol, reason - why the application needs it, from its configuration -

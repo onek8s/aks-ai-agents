@@ -1,5 +1,5 @@
 # The OneK8s build tenant (the lab): the onek8s organisation's repositories and the dev environment as it runs since
-# 2026-10-15 (germanywestcentral, internal exposure, behind labfw in the hub). Used by aks-terraform's agent
+# 2026-10-15 (germanywestcentral, internal zones, behind labfw in the hub). Used by aks-terraform's agent
 # workflows (AKS_AGENT_PLATFORM=config/onek8s-dev.yaml); config/platform.yaml stays the production example.
 
 git:
@@ -48,7 +48,7 @@ environments:
       # Allowed flows too (`aks-agent egress new --include-allowed`): for a firewall that still allows by default, so every
       # application's egress becomes its own rule first. Off here: labfw denies by default and logs denials only.
       includeAllowed: false
-      spoke: dev-int                # firewall-applications/<spoke>/ of azure-landing-zone
+      spoke: dev                    # firewall-applications/<spoke>/ of azure-landing-zone
       sourcePrefixes: [100.64.0.0/10]
       cells:
         aks-dev-int-stateless-az3: [100.64.0.0/16]

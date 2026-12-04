@@ -476,7 +476,7 @@ def add_egress_entries(
     "are; a destination already there is reported, not added again. Then create_pull_request.",
     {
         "repo": {"type": "string", "description": "Repository key of the landing zone, usually firewall"},
-        "spoke": {"type": "string", "description": "e.g. dev-int (from the flows' answer)"},
+        "spoke": {"type": "string", "description": "e.g. dev (from the flows' answer)"},
         "namespace": {"type": "string"},
         "zone": {"type": "string", "description": "The namespace's isolation zone, e.g. int-se"},
         "contact": {"type": "string", "description": "The namespace's contact (used only for a new file)"},

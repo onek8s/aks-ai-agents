@@ -1,6 +1,6 @@
 """``aks-agent docs traffic``: the traffic flow pages from local clones, without a model (trafficdocs.py).
 
-    aks-agent docs traffic --spoke dev-int --landing-zone ../azure-landing-zone --fleet ../aks-fluxcd-platform \\
+    aks-agent docs traffic --spoke dev --landing-zone ../azure-landing-zone --fleet ../aks-fluxcd-platform \\
         --iac ../aks-terraform --app-repo onek8s/aks-fluxcd-example=../aks-fluxcd-example [--check] [--github]
 
 Writes into ``<landing-zone>/docs/traffic-flows`` (``--output`` for another directory) and prints the findings;
@@ -10,7 +10,7 @@ destinations the egress agent's open pull requests propose (needs AKS_AGENT_GITH
 ``aks-agent docs lab``: the lab examples of the design site (labdocs.py), from the same clones and the applications'
 source repositories, into ``<site>/examples/lab`` - one page per isolation zone and an index:
 
-    aks-agent docs lab --spoke dev-int --landing-zone ../azure-landing-zone --fleet ../aks-fluxcd-platform \\
+    aks-agent docs lab --spoke dev --landing-zone ../azure-landing-zone --fleet ../aks-fluxcd-platform \\
         --iac ../aks-terraform --app-repo onek8s/aks-fluxcd-example=../aks-fluxcd-example \\
         --app-source onek8s/aks-hello=../aks-hello --site ../onek8s.github.io [--output DIR] [--check] [--github]
 """
@@ -124,7 +124,7 @@ def cmd_lab(args: argparse.Namespace, settings: Settings) -> int:
 
 
 def _clone_arguments(p) -> None:
-    p.add_argument("--spoke", required=True, help="<env>-<exposure>, e.g. dev-int")
+    p.add_argument("--spoke", required=True, help="the environment, e.g. dev")
     p.add_argument("--landing-zone", required=True, help="clone of the landing zone (the firewall rule files)")
     p.add_argument("--fleet", required=True, help="clone of the fleet repository (zone allow-lists)")
     p.add_argument("--iac", required=True, help="clone of aks-terraform (cells, managed namespaces)")

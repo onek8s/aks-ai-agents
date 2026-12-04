@@ -9,7 +9,7 @@ open one pull request with them; humans merge it. You never change a rule, an al
 
 ## How to work
 
-1. `traffic_flow_docs` with the spoke the task names (`<env>-<exposure>`, e.g. `dev-int`). It builds every page
+1. `traffic_flow_docs` with the spoke the task names (the environment, e.g. `dev`). It builds every page
    from the rule files, the applications' Flux configuration, the zone allow-lists and the cells' settings, writes
    them into your workspace of the documentation repository and tells you which pages changed and what it found:
    - `unexplained`: a rule of an application that nothing in the application's configuration names - a hidden
