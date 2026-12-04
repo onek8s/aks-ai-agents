@@ -830,7 +830,7 @@ def application_picture(app: Application) -> str:
     gateway = f"{app.zone}-gateway/{app.zone}"
     if app.routes and cell:
         gateway = substitute(app.routes[0].gateway, _values(app, cell))
-    internal = app.zone.startswith("int-")  # exposure is the zone's (design v5.3)
+    internal = app.zone.startswith("int-")  # exposure is the zone's (design v5.4)
     client = "Corporate network and VPN clients" if internal else "Internet"
     lines = ["flowchart LR", f'    client["{_label(client)}"]']
     cell_text = f"Cell {cell.name} - {cell.model}" if cell else "Cell"
@@ -1147,7 +1147,7 @@ class Sources:
     landing_zone: Path
     fleet: Path
     iac: Path
-    spoke: str  # the environment, e.g. dev: its hub Firewall's rule files (design v5.3: one Firewall per environment)
+    spoke: str  # the environment, e.g. dev: its hub Firewall's rule files (design v5.4: one Firewall per environment)
     app_repos: dict[str, Path] = field(default_factory=dict)  # owner/repo (lower case) -> local clone
     proposed: dict[str, dict[tuple[str, str, str], str]] = field(default_factory=dict)  # namespace -> entry -> PR url
 
